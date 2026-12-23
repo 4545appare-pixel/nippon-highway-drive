@@ -530,7 +530,7 @@ function buildChunk(e,ci){
   const wLon=x=>O.lon+x/O.kx, wLat=z=>O.lat-z/KY;
   const cov=(x,z,j,y0,y1,m)=>covered(e,wLon(x),wLat(z),y0,y1,NZ[j]*-1,-NX[j],m);
   const cutL=new Uint8Array(n), cutR=new Uint8Array(n), cutM=new Uint8Array(n), inL=new Float32Array(n), inR=new Float32Array(n);
-  for(let j=0;j<n;j++){ for(const side of[1,-1]){ const o=(hw+0.2+(side>0?EXL[j]:EXR[j]))*side; const r=cov(X[j]+NX[j]*o,Z[j]+NZ[j]*o,j,Y[j]-2.8,Y[j]+2.4,0.05); if(r===1) (side>0?cutL:cutR)[j]=1; else if(r===2){ if(COV_IN>2.2) (side>0?cutL:cutR)[j]=1; else (side>0?inL:inR)[j]=COV_IN/2; } }
+  for(let j=0;j<n;j++){ for(const side of[1,-1]){ const o=(hw+0.2+(side>0?EXL[j]:EXR[j]))*side; const r=cov(X[j]+NX[j]*o,Z[j]+NZ[j]*o,j,Y[j]-2.8,Y[j]+2.4,0.05); if(r===1) (side>0?cutL:cutR)[j]=1; else if(r===2){ if(COV_IN>1.2) (side>0?cutL:cutR)[j]=1; else (side>0?inL:inR)[j]=COV_IN/2; } }
     if(c.div&&cov(X[j],Z[j],j,Y[j]-2.4,Y[j]+2.4,-0.3)) cutM[j]=1; }
   const cut=(side,j)=>(side>0?cutL:cutR)[j];
   // rails / walls
