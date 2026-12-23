@@ -490,13 +490,13 @@ function cgAdd(e){ if(CGE.has(e)) return; CGE.add(e); const P=path(e), n=P.n, hw
   e.CP={lon,lat,wl,wr};
   for(let i=0;i<n-1;i++){ const key=rk(Math.floor((lon[i]+lon[i+1])*0.5*CGC),Math.floor((lat[i]+lat[i+1])*0.5*CGC)); let l=CG.get(key); if(!l) CG.set(key,l=[]); l.push(e,i); } }
 // is the point on another carriageway whose surface lies between y0 and y1?  0 = no, 1 = yes (same direction / crossing), 2 = oncoming; COV_IN = depth from that road's edge
-let COV_IN=0;
-function covered(self,lon,lat,y0,y1,hx,hy,m){ const cx=Math.floor(lon*CGC), cy=Math.floor(lat*CGC), k=Math.cos(lat*D2R)*111320; let r=0; COV_IN=0;
+let COV_IN=0, COV_OP=false;
+function covered(self,lon,lat,y0,y1,hx,hy,m){ const cx=Math.floor(lon*CGC), cy=Math.floor(lat*CGC), k=Math.cos(lat*D2R)*111320; let r=0; COV_IN=0; COV_OP=false;
   for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const l=CG.get(rk(cx+dx,cy+dy)); if(!l) continue;
     for(let q=0;q<l.length;q+=2){ const e=l[q]; if(e===self||!validE(e)) continue; const i=l[q+1], C=e.CP; const ax=(C.lon[i]-lon)*k, ay=(C.lat[i]-lat)*KY, bx=(C.lon[i+1]-lon)*k, by=(C.lat[i+1]-lat)*KY; const vx=bx-ax, vy=by-ay, L2=vx*vx+vy*vy; if(L2<1e-6) continue;
       const t=-(ax*vx+ay*vy)/L2; if(t<-0.05||t>1.05) continue; const L=Math.sqrt(L2), lt=(ax*vy-ay*vx)/L; const w=(lt>0?C.wl[i]:C.wr[i])+m, din=w-Math.abs(lt); if(din<=0) continue;
       const P=e.P, sr=(P.cum[i]+(P.cum[i+1]-P.cum[i])*0.5)/(P.ratio||1); const g=groundAt(e,sr,C.lon[i],C.lat[i]); if(g!==null){ const y=g+(P.lev?P.lev[i]:0); if(y<y0||y>y1) continue; }
-      if((vx*hx+vy*hy)/L<-0.7&&e.typ===10){ if(r!==1){ r=2; COV_IN=Math.max(COV_IN,din); } } else { r=1; COV_IN=Math.max(COV_IN,din); } } }
+      if((vx*hx+vy*hy)/L<-0.7&&e.typ===10){ COV_OP=true; if(r!==1){ r=2; COV_IN=Math.max(COV_IN,din); } } else { r=1; COV_IN=Math.max(COV_IN,din); } } }
   return r; }
 const CH=200; // samples per chunk
 const chunks=new Map(); // key -> {mesh,e,cx,cz}
@@ -530,7 +530,7 @@ function buildChunk(e,ci){
   const wLon=x=>O.lon+x/O.kx, wLat=z=>O.lat-z/KY;
   const cov=(x,z,j,y0,y1,m)=>covered(e,wLon(x),wLat(z),y0,y1,NZ[j]*-1,-NX[j],m);
   const cutL=new Uint8Array(n), cutR=new Uint8Array(n), cutM=new Uint8Array(n), inL=new Float32Array(n), inR=new Float32Array(n);
-  for(let j=0;j<n;j++){ for(const side of[1,-1]){ const o=(hw+0.2+(side>0?EXL[j]:EXR[j]))*side; const r=cov(X[j]+NX[j]*o,Z[j]+NZ[j]*o,j,Y[j]-2.4,Y[j]+2.4,0.05); if(r===1) (side>0?cutL:cutR)[j]=1; else if(r===2) (side>0?inL:inR)[j]=Math.min(1.0,COV_IN/2); }
+  for(let j=0;j<n;j++){ for(const side of[1,-1]){ const o=(hw+0.2+(side>0?EXL[j]:EXR[j]))*side; const r=cov(X[j]+NX[j]*o,Z[j]+NZ[j]*o,j,Y[j]-2.4,Y[j]+2.4,0.05); if(r===1) (side>0?cutL:cutR)[j]=1; else if(r===2){ if(COV_IN>2.2) (side>0?cutL:cutR)[j]=1; else (side>0?inL:inR)[j]=COV_IN/2; } }
     if(c.div&&cov(X[j],Z[j],j,Y[j]-2.4,Y[j]+2.4,-0.3)) cutM[j]=1; }
   const cut=(side,j)=>(side>0?cutL:cutR)[j];
   // rails / walls
@@ -626,7 +626,7 @@ function buildChunk(e,ci){
           if(!(Math.floor(S[j]/9)%2) && w>1){ const b2=el.length/3; const o=sd*N0;
             el.push(X[j]+NX[j]*(o+0.22),Y[j]+0.035,Z[j]+NZ[j]*(o+0.22), X[j]+NX[j]*(o-0.22),Y[j]+0.035,Z[j]+NZ[j]*(o-0.22), X[j+1]+NX[j+1]*(o+0.22),Y[j+1]+0.035,Z[j+1]+NZ[j+1]*(o+0.22), X[j+1]+NX[j+1]*(o-0.22),Y[j+1]+0.035,Z[j+1]+NZ[j+1]*(o-0.22));
             eI.push(b2,b2+1,b2+2,b2+1,b2+3,b2+2); } } } }
-    mk(xs,xI,extraMat); mk(el,eI,paintMat);
+    { const xu=[]; for(let q=0;q<xs.length;q+=3) xu.push((xs[q]%2000)/9,(xs[q+2]%2000)/9); mk(xs,xI,extraMat,xu); } mk(el,eI,paintMat);
     mk(dsh,dI,paintMat); mk(zb,zI,zebraMat,zu);
     for(const gt of e.gantries){ const sp=gt.s*P.ratio; if(sp<S[0]||sp>=S[n-1]) continue; const jj=Math.min(n-1,Math.max(0,Math.round((sp-S[0])/STEP)));
       const fxv=-NZ[jj], fzv=NX[jj], yaw=Math.atan2(fxv,fzv); const span=hw+0.6+Math.max(EXL[jj],EXR[jj]);
@@ -1183,6 +1183,14 @@ function computeHeights(nodes,edges,inc){
   for(const e of edges){ e.hs=Float32Array.from(e._ids,v=>h[v]); e.gs=Float32Array.from(e._ids,v=>G[v]); delete e._ids; }
   window.__heights={crossings:cons.length,vertices:nv};
 }
+// a deceleration / acceleration lane is only added where there is room: not when it would spill into the oncoming carriageway
+function fitExtraLanes(){ const L=[]; for(const e of E){ if(e.decel){ L.push([e,'decel',e.decel]); e.decel=null; } if(e.accel){ L.push([e,'accel',e.accel]); e.accel=null; } }
+  cgClear(); for(const e of E) cgAdd(e); const o={}; const keep=[]; let drop=0;
+  for(const [e,k,x] of L){ const P=path(e), off=x.side*(e.lanes*1.75+x.L*3.5), a=k==='decel'?e.len-x.len+60:0, b=k==='decel'?e.len:x.len-60; let n=0,bad=0;
+    for(let sr=a;sr<=b;sr+=12){ const sp=Math.max(0,Math.min(P.len,sr*P.ratio)); sampleAt(e,sp,o); const q=offAtS(e,sp)+off, kx=Math.cos(o.lat*D2R)*111320; const g=groundAt(e,sr,o.lon,o.lat), y=(g===null?0:g)+(o.lev||0); n++;
+      covered(e,o.lon+o.hz*q/kx,o.lat+o.hx*q/KY,g===null?-1e9:y-2.4,g===null?1e9:y+2.4,o.hx,-o.hz,-0.6); if(COV_OP) bad++; }
+    if(n&&bad>n*0.15) drop++; else keep.push([e,k,x]); }
+  for(const [e,k,x] of keep) e[k]=x; cgClear(); return drop; }
 function buildOSMNetwork(data){
   const ways=[];
   for(const el of data.elements){ if(el.type!=='way'||!el.geometry||!el.nodes||el.nodes.length<2||el.geometry.length!==el.nodes.length) continue;
@@ -1265,7 +1273,8 @@ function buildOSMNetwork(data){
   cgClear(); EGRID.clear(); for(const e of E){for(let cx=Math.floor(e.bb[0]*20);cx<=Math.floor(e.bb[2]*20);cx++)for(let cy=Math.floor(e.bb[1]*20);cy<=Math.floor(e.bb[3]*20);cy++){const k=gk(cx,cy);let l=EGRID.get(k);if(!l)EGRID.set(k,l=[]);l.push(e);}}
   RH.clear(); for(const e of E){ const hw=halfWidth(e); const push=(lo,la,sr)=>{const k=rk(Math.floor(lo*RC),Math.floor(la*RC));let l=RH.get(k);if(!l)RH.set(k,l=[]);l.push(lo,la,e.i,hw,sr);};
     push(e.lon[0],e.lat[0],0); for(let k=1;k<e.lon.length;k++){const L=e.cum[k]-e.cum[k-1];const m=Math.max(1,Math.ceil(L/25));for(let t=1;t<=m;t++){const u=t/m;push(e.lon[k-1]+(e.lon[k]-e.lon[k-1])*u,e.lat[k-1]+(e.lat[k]-e.lat[k-1])*u,e.cum[k-1]+L*u);}} }
-  return {edges:edges.length,exits:jlist.length};
+  const dropped=fitExtraLanes();
+  return {edges:edges.length,exits:jlist.length,dropped};
 }
 // lateral hand-over when passing from one edge to the next (keeps the car in the lane it is physically in)
 function remapLateral(w,old,o,isCar){ const latAbs=offAtS(old,path(old).len)+(isCar?w.latOff:w.lat); const latNew=latAbs-offAtS(o.e,0);
@@ -1290,7 +1299,8 @@ const zebraTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height
   for(let i=-64;i<=128;i+=32){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+64,64); g.stroke(); } const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t; })();
 const zebraMat=new THREE.MeshLambertMaterial({map:zebraTex,side:THREE.DoubleSide});
 const paintMat=new THREE.MeshLambertMaterial({color:0xf0f2ee,side:THREE.DoubleSide});
-const extraMat=new THREE.MeshLambertMaterial({color:0x55585b,side:THREE.DoubleSide});
+const asphaltTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d'); g.fillStyle='#484b4e'; g.fillRect(0,0,512,512); for(let i=0;i<9000;i++){ const v=57+Math.random()*30|0; g.fillStyle=`rgb(${v},${v+2},${v+4})`; const z=Math.random()<0.85?1.6:3; g.fillRect(Math.random()*512,Math.random()*512,z,z); } const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=16; return t; })();
+const extraMat=new THREE.MeshLambertMaterial({map:asphaltTex,side:THREE.DoubleSide});
 const gPlaneCache=new Map(); const gPlane=(w,h)=>{ const k=w.toFixed(1)+'x'+h; let p=gPlaneCache.get(k); if(!p){p=new THREE.PlaneGeometry(w,h); gPlaneCache.set(k,p);} return p; };
 const beamMat=new THREE.MeshLambertMaterial({color:0x8a9096});
 
@@ -1660,7 +1670,7 @@ function renderSigns(){
       for(let k=lo;k<=hi;k++){ lanes+=`<span class="ln${isEx(k)?' ex':''}${k===car.lane?' me':''}">${k===car.lane?'▲':''}</span>`; }
       const ok=isEx(car.lane);
       const how=dec?`分岐の手前で${sd>0?'左':'右'}側に出る減速車線へ`:!here?`${sd>0?'左':'右'}端の車線に寄って待つ`:`${sd>0?'左':'右'}側の${L}車線`;
-      b=`<div class="lanes">${lanes}</div><span class="hint">${nx.j.name}まで ${fmtDist(nx.d)}：${how}${ok?'（この車線でOK）':''}</span>`; } }
+      b=`<div class="lanes">${lanes}</div><span class="hint">${nx.j.name.replace(/ 方面$/,"への分岐")}まで ${fmtDist(nx.d)}：${how}${ok?'（この車線でOK）':''}</span>`; } }
   if(b!==lastBranchHTML){elBranch.innerHTML=b;lastBranchHTML=b;}
   elBranch.hidden=!b;
 }
@@ -1711,7 +1721,7 @@ function updateSky(){
   lampMat.color.set(on?'#ffd28a':'#3a3a36'); bldMat.emissiveIntensity=nightF*1.15; for(const m of lmGlow) m.emissiveIntensity=nightF*0.9; tallMat.emissiveIntensity=nightF*1.3; for(const m of signMats.values()) m.emissiveIntensity=0.12+nightF*0.5; reflMat.color.set(on?'#ffb347':'#6a5a30');
   tailMat.color.set(on?'#ff2a1a':'#5a0a0a'); headMat.color.set(on?'#fff6dc':'#9a9a8e');
   winMat.color.set(on?'#ffc873':'#1e2428');
-  head.intensity=on?120:0; nightU.value=nightF; for(const [m,k] of NIGHT_GLOW) m.emissiveIntensity=nightF*k;
+  head.intensity=on?85:0; nightU.value=nightF; for(const [m,k] of NIGHT_GLOW) m.emissiveIntensity=nightF*k;
   renderer.toneMappingExposure=(REAL?0.9:1.0)+nightF*0.35;
   return sp;
 }
