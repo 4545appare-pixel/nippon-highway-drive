@@ -579,8 +579,8 @@ function buildChunk(e,ci){
     }
     // tunnel portals: a concrete face around the bore, closing the opening in the hillside
     for(let j=0;j<n;j++){ if(!tun[j]) continue; const s0=j>0&&!tun[j-1], s1=j<n-1&&!tun[j+1]; if(!s0&&!s1) continue; const pr=profAt(j), a=pr[0][0], b=-pr[6][0]; const ot=[[a+13,-2],[a+13,9],[a+7,14.5],[0,16],[-b-7,14.5],[-b-13,9],[-b-13,-2]];
-      const c0=pier.length/3; for(let q=0;q<7;q++){ const h0=q===0||q===6?-2:pr[q][1]; pier.push(X[j]+NX[j]*pr[q][0],Y[j]+h0,Z[j]+NZ[j]*pr[q][0], X[j]+NX[j]*ot[q][0],Y[j]+ot[q][1],Z[j]+NZ[j]*ot[q][0]); }
-      for(let q=0;q<6;q++){ if(q<2&&cutL[j]||q>3&&cutR[j]) continue; const k=c0+q*2; pIdx2.push(k,k+1,k+2,k+1,k+3,k+2, k,k+2,k+1,k+1,k+2,k+3); } }
+      for(const bk of[0,1]){ const c0=pier.length/3; for(let q=0;q<7;q++){ const h0=q===0||q===6?-2:pr[q][1]; pier.push(X[j]+NX[j]*pr[q][0],Y[j]+h0,Z[j]+NZ[j]*pr[q][0], X[j]+NX[j]*ot[q][0],Y[j]+ot[q][1],Z[j]+NZ[j]*ot[q][0]); }
+      for(let q=0;q<6;q++){ if(q<2&&cutL[j]||q>3&&cutR[j]) continue; const k=c0+q*2; if(bk) pIdx2.push(k,k+2,k+1,k+1,k+2,k+3); else pIdx2.push(k,k+1,k+2,k+1,k+3,k+2); } } }
     for(let j=1;j<n;j++){ const gap=Y[j]-G[j]; if(gap>5 && !tun[j] && Math.floor(S[j]/40)!==Math.floor(S[j-1]/40)){
       const offs=c.div?[hw*0.45,-hw*0.45]:[0]; for(const o of offs) if(!cov(X[j]+NX[j]*o,Z[j]+NZ[j]*o,j,G[j]-4,Y[j]-0.8,1.3)) box(pier,pIdx2,X[j]+NX[j]*o,G[j]-2,Z[j]+NZ[j]*o,1.1,gap+1.5,1.1);
       // girder skirt
