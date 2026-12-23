@@ -535,7 +535,7 @@ function buildChunk(e,ci){
   const cut=(side,j)=>(side>0?cutL:cutR)[j];
   // rails / walls
   // concrete parapet (about 1 m) on viaducts, steel guardrail with posts on the ground
-  const off=hw+0.2; let elevN=0; if(REAL) for(let j=0;j<n;j++) if(Y[j]-G[j]>4) elevN++;
+  const off=hw+0.02; let elevN=0; if(REAL) for(let j=0;j<n;j++) if(Y[j]-G[j]>4) elevN++;
   const deck=REAL?elevN>n*0.5:urban; const railLo=deck?0:0.42, railHi=deck?1.0:0.78;
   for(const side of[1,-1]){
     const base=rail.length/3;
@@ -1083,7 +1083,7 @@ async function updateWhere(force){
   try{ if(!MUNI) await loadMuni();
     const r=await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${car.lat.toFixed(5)}&lon=${car.lon.toFixed(5)}`); const j=await r.json();
     const res=j&&j.results; if(res){ const mu=MUNI[+res.muniCd]; const town=(res.lv01Nm||'').replace(/^－$/,'');
-      whereEl.innerHTML=`<span class="pref">${mu?mu[0]:''}</span><b>${mu?mu[1].replace(/\s+/g,''):''}</b><span class="town">${town}</span>`; whereEl.hidden=false; }
+      whereEl.innerHTML=`<span class="pref">${mu?mu[0]:''}</span><b>${mu?mu[1].replace(/\s+/g,''):''}</b><span class="town">${town}</span>`; whereEl.hidden=false; } else { whereEl.innerHTML='<b>海上</b>'; whereEl.hidden=false; }
   }catch(e){} finally{ whereBusy=false; } }
 function nearestStation(){ let best=null,bd=6000; const tx=Math.floor(lon2x(car.lon,NZ)),ty=Math.floor(lat2y(car.lat,NZ));
   for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){ const bv=BV.get((tx+dx)+'/'+(ty+dy)); if(!bv||!bv.labels) continue; for(const L of bv.labels){ if(L.cat!==422&&L.cat!==421) continue; const d=segLen(car.lon,car.lat,L.lon,L.lat); if(d<bd){bd=d;best={name:L.text.endsWith('駅')?L.text:L.text+'駅',d};} } }
@@ -1273,7 +1273,7 @@ function buildOSMNetwork(data){
   cgClear(); EGRID.clear(); for(const e of E){for(let cx=Math.floor(e.bb[0]*20);cx<=Math.floor(e.bb[2]*20);cx++)for(let cy=Math.floor(e.bb[1]*20);cy<=Math.floor(e.bb[3]*20);cy++){const k=gk(cx,cy);let l=EGRID.get(k);if(!l)EGRID.set(k,l=[]);l.push(e);}}
   RH.clear(); for(const e of E){ const hw=halfWidth(e); const push=(lo,la,sr)=>{const k=rk(Math.floor(lo*RC),Math.floor(la*RC));let l=RH.get(k);if(!l)RH.set(k,l=[]);l.push(lo,la,e.i,hw,sr);};
     push(e.lon[0],e.lat[0],0); for(let k=1;k<e.lon.length;k++){const L=e.cum[k]-e.cum[k-1];const m=Math.max(1,Math.ceil(L/25));for(let t=1;t<=m;t++){const u=t/m;push(e.lon[k-1]+(e.lon[k]-e.lon[k-1])*u,e.lat[k-1]+(e.lat[k]-e.lat[k-1])*u,e.cum[k-1]+L*u);}} }
-  const dropped=fitExtraLanes();
+  alignBridges(false); const dropped=fitExtraLanes();
   return {edges:edges.length,exits:jlist.length,dropped};
 }
 // lateral hand-over when passing from one edge to the next (keeps the car in the lane it is physically in)
@@ -1416,7 +1416,9 @@ const BRIDGES=[ // towers t1,t2; side span (m); tower height H and deck height D
  {n:'横浜ベイブリッジ',k:'c',t1:[139.67401,35.45401],t2:[139.67661,35.45759],side:200,H:172,D:52,c:'#f0f0ee',w:40},
  {n:'鶴見つばさ橋',k:'c',t1:[139.69667,35.47096],t2:[139.70165,35.47316],side:255,H:183,D:40,c:'#f0f0ee',w:30},
 ];
-for(const b of BRIDGES){ const k=111320*Math.cos(b.t1[1]*D2R); const dx=(b.t2[0]-b.t1[0])*k, dy=(b.t2[1]-b.t1[1])*KY; b.L=Math.hypot(dx,dy); b.ux=dx/b.L; b.uy=dy/b.L; b.kx=k; b.lon=(b.t1[0]+b.t2[0])/2; b.lat=(b.t1[1]+b.t2[1])/2; }
+// the N06 centre line can be 10-20 m off the real axis: in the nationwide mode put the towers on the drawn road, in detailed mode use the surveyed position
+function alignBridges(snap){ for(const b of BRIDGES){ b.o1=b.o1||b.t1; b.o2=b.o2||b.t2; const fit=p=>{ if(!snap) return p; const kx=111320*Math.cos(p[1]*D2R); let bd=90, r=p; for(const e of N06E){ if(e.typ===9||e.se!==9999||p[0]<e.bb[0]-0.002||p[0]>e.bb[2]+0.002||p[1]<e.bb[1]-0.002||p[1]>e.bb[3]+0.002) continue; const P=path(e); for(let i=1;i<P.n;i++){ const ax=(P.lon[i-1]-p[0])*kx, ay=(P.lat[i-1]-p[1])*KY, vx=(P.lon[i]-P.lon[i-1])*kx, vy=(P.lat[i]-P.lat[i-1])*KY, L2=vx*vx+vy*vy; const t=L2?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L2)):0, x=ax+vx*t, y=ay+vy*t, d=Math.hypot(x,y); if(d<bd){ bd=d; r=[p[0]+x/kx,p[1]+y/KY]; } } } return r; };
+  b.t1=fit(b.o1); b.t2=fit(b.o2); const k=111320*Math.cos(b.t1[1]*D2R); const dx=(b.t2[0]-b.t1[0])*k, dy=(b.t2[1]-b.t1[1])*KY; b.L=Math.hypot(dx,dy); b.ux=dx/b.L; b.uy=dy/b.L; b.kx=k; b.lon=(b.t1[0]+b.t2[0])/2; b.lat=(b.t1[1]+b.t2[1])/2;  if(b.g){ lmGroup.remove(b.g); disposeGroup(b.g); b.g=null; } } }
 // deck height for road vertices that lie on one of the great bridges
 function bridgeDeck(lon,lat){ for(const b of BRIDGES){ if(Math.abs(lon-b.lon)>0.04||Math.abs(lat-b.lat)>0.04) continue; const x=(lon-b.t1[0])*b.kx, y=(lat-b.t1[1])*KY; const s=x*b.ux+y*b.uy, l=Math.abs(-x*b.uy+y*b.ux);
   if(l<70&&s>-b.side&&s<b.L+b.side) return b.D; } return null; }
@@ -1426,7 +1428,7 @@ const PEAKS=[['富士山',138.7274,35.3607,3776],['浅間山',138.5230,36.4066,2
  ['岩木山',140.3031,40.6559,1625],['岩手山',141.0011,39.8526,2038],['鳥海山',140.0503,39.0992,2236],['蔵王山',140.4398,38.1439,1841],['磐梯山',140.0722,37.6010,1816],['那須岳',139.9629,37.1249,1915],
  ['男体山',139.4909,36.7651,2484],['赤城山',139.1933,36.5604,1828],['谷川岳',138.9302,36.8371,1977],['妙高山',138.1135,36.8913,2454],['筑波山',140.1067,36.2254,877],['箱根山',139.0210,35.2335,1438],['羊蹄山',140.8067,42.8270,1898]];
 const CURV=6.83e-8; // earth curvature with standard refraction: drop = d^2 * CURV
-const lmGroup=new THREE.Group(); scene.add(lmGroup); const peakGroup=new THREE.Group(); scene.add(peakGroup);
+const lmGroup=new THREE.Group(); scene.add(lmGroup); alignBridges(true); const peakGroup=new THREE.Group(); scene.add(peakGroup);
 const lmMats=new Map(), lmGlow=[];
 function lmMat(col,opt={}){ const key=col+JSON.stringify(opt); let m=lmMats.get(key); if(m) return m;
   m=new THREE.MeshLambertMaterial({color:col,side:opt.double?THREE.DoubleSide:THREE.FrontSide,map:opt.map||null,alphaTest:opt.map?0.3:0,alphaToCoverage:!!opt.map});
@@ -1465,7 +1467,7 @@ function buildBridge(b){
       for(let i=0;i<=8;i++){ const x=L+b.side*i/8, u=1-i/8; pts.push(new THREE.Vector3(x,D+3+(H-D-5)*u*u,z)); }
       const cv=new THREE.CatmullRomCurve3(pts); addM(g,new THREE.TubeGeometry(cv,160,1.1,6),col);
       for(let x=12;x<L-6;x+=24){ const u=(x-L/2)/(L/2); lines.push(x,D+1,z, x,D+4+(H-D-6)*u*u,z); } }
-    for(const x of [-b.side,L+b.side]) addM(g,new THREE.BoxGeometry(40,D+12,w+20).translate(0,(D+12)/2-8,0),conc,x,0,0); }
+    for(const x of [-b.side,L+b.side]) addM(g,new THREE.BoxGeometry(40,D+4,w+20).translate(0,(D+4)/2-8,0),conc,x,0,0); }
   else { for(const z of [-w/2,w/2]) for(const tx of [0,L]) for(let k=1;k<=11;k++){ const d=k*(L/2-15)/11, yt=H*0.72+H*0.22*k/11; lines.push(tx,yt,z, tx+d,D+1,z, tx,yt,z, tx-Math.min(d,b.side),D+1,z); } }
   if(lines.length){ const lg=new THREE.BufferGeometry(); lg.setAttribute('position',new THREE.Float32BufferAttribute(lines,3)); const lm=new THREE.LineBasicMaterial({color:b.c}); curvePatch(lm,'lmline',null,false); g.add(new THREE.LineSegments(lg,lm)); }
   return g; }
