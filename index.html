@@ -1346,7 +1346,7 @@ function bldRoadHit(outer,cx,cy,y0,y1){
   for(let gx=c0x;gx<=c1x;gx++) for(let gy=c0y;gy<=c1y;gy++){ const l=RH.get(rk(gx,gy)); if(!l) continue;
     for(let i=0;i<l.length;i+=5){ const dx=(l[i]-cx)*k, dy=(l[i+1]-cy)*KY; if(dx*dx+dy*dy<(R+13)*(R+13)) cand.add(l[i+2]); } }
   const poly=[]; for(let i=0;i<n;i++) poly.push([px[i],py[i]]);
-  for(const ei of cand){ const e=E[ei]; if(!e||!validE(e)) continue; const P=path(e); const hw=halfWidth(e)+4.5, lim=rad+hw;
+  for(const ei of cand){ const e=E[ei]; if(!e||!validE(e)) continue; const P=path(e); const hw=halfWidth(e)+4.5+(e.typ===10?Math.max(Math.abs(e.offS),Math.abs(e.offE))*0.6+Math.max(e.decel?e.decel.L*3.5:0,e.accel?e.accel.L*3.5:0)*0.7:0), lim=rad+hw;
     for(let i=1;i<P.n;i++){ const ax=(P.lon[i-1]-cx)*k, ay=(P.lat[i-1]-cy)*KY, bx=(P.lon[i]-cx)*k, by=(P.lat[i]-cy)*KY;
       const vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy; let t=L2?-(ax*vx+ay*vy)/L2:0; t=t<0?0:t>1?1:t; if(Math.hypot(ax+vx*t,ay+vy*t)>lim) continue;
       let dm=(inPoly([ax,ay],poly)||inPoly([bx,by],poly))?0:1e9;
@@ -2039,7 +2039,7 @@ function frame(t){
   renderer.render(scene,camera);
 }
 
-window.__nhd={bldRoadHit,spawn,covered,RES,CG,rtiles,nearestOnNetwork,LM:typeof LM==='undefined'?null:LM,BRIDGES:typeof BRIDGES==='undefined'?null:BRIDGES,look,setTimeMode,view,profH,groundAt,ensureProfile,get PROF_READY(){return PROF_READY},get REAL(){return REAL},N06E,get E(){return E},get car(){return car},get MODE_OSM(){return MODE_OSM},JOINTS,path,offAtS,sampleAt,buildOSMNetwork,chunks,camera,scene,renderer,updateRoads,roadGroup,terrGroup,roadY,O,LX,LZ,buildChunk};
+window.__nhd={bldRoadHit,enterOSM,spawn,covered,RES,CG,rtiles,nearestOnNetwork,LM:typeof LM==='undefined'?null:LM,BRIDGES:typeof BRIDGES==='undefined'?null:BRIDGES,look,setTimeMode,view,profH,groundAt,ensureProfile,get PROF_READY(){return PROF_READY},get REAL(){return REAL},N06E,get E(){return E},get car(){return car},get MODE_OSM(){return MODE_OSM},JOINTS,path,offAtS,sampleAt,buildOSMNetwork,chunks,camera,scene,renderer,updateRoads,roadGroup,terrGroup,roadY,O,LX,LZ,buildChunk};
 /* ================= boot ================= */
 (async function boot(){
   const j=JOINTS.find(j=>j.name==='吹田JCT'&&validJ(j));
